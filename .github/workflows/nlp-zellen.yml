@@ -1,0 +1,28 @@
+name: NLP-Guide prüfen
+
+on:
+  push:
+    branches: [main]
+    paths: ["nlp/**", ".github/workflows/nlp-zellen.yml"]
+  pull_request:
+    paths: ["nlp/**", ".github/workflows/nlp-zellen.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zellen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pyodide in der Version der Seite installieren
+        run: |
+          version=$(sed -n 's/.*PYODIDE_VERSION = "\([^"]*\)".*/\1/p' nlp/nlp-guide.js)
+          npm install --no-save --no-package-lock "pyodide@$version"
+      - name: Alle Python-Zellen ausführen und Ausgaben vergleichen
+        run: node nlp/werkzeug/zellen.mjs
