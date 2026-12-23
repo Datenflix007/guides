@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="de">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="../../media/favicon.png">
+    <title>NLP-Guide: Tokenisierung, Stoppwörter, Stemming, Lemmatisierung – Felix Staacke</title>
+    <meta name="description" content="Interaktiver Guide zu Natural Language Processing mit editierbaren Python-Zellen im Browser: Tokenisierung, Stoppwörter, Stemming, Lemmatisierung und Anwendungen in IR, ML, LLMs und Digital Humanities.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../../styles.css">
+    <link rel="stylesheet" href="nlp-guide.css">
+    <link rel="stylesheet" href="https://datenflix007.github.io/shared/site-shell.css">
+    <script src="https://datenflix007.github.io/shared/site-header.js" defer></script>
+</head>
+
+<body>
+    <header>
+        <div class="container nav">
+            <div class="brand" onclick="location.href='../../index.html'" style="cursor:pointer;">
+                <div class="logo"></div><span>Felix Staacke</span>
+            </div>
+            <nav>
+                <a class="btn" href="../Referenzen.html">Referenzen</a>
+                <a class="btn" href="../projekte.html">Projekte</a>
+                <a class="btn" href="../kontakt.html">Kontakt</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container nlp">
+
+        <a class="guide-back" href="../weitere-guides.html">&larr; Zurück zu den Guides</a>
+
+        <section class="nlp-start">
+            <div>
+                <h1>Wie Maschinen Text zerlegen</h1>
+                <p>Ein Guide zu Natural Language Processing (NLP) und seinen vier klassischen Verfahren: Tokenisierung, Stoppwortfilter, Stemming und Lemmatisierung. Der Python-Code auf dieser Seite lässt sich ändern und direkt ausführen.</p>
+                <form id="satzForm">
+                    <label for="satz">Eigener Satz</label>
+                    <div class="satz-zeile">
+                        <input id="satz" type="text" maxlength="160" autocomplete="off" value="Die alten Häuser standen früher am Fluss.">
+                        <button class="nlp-knopf haupt" type="submit" id="satzKnopf">Zerlegen</button>
+                    </div>
+                    <p class="nlp-klein" id="satzStatus" role="status">Beim ersten Klick lädt Python einmalig (rund 12&nbsp;MB).</p>
+                </form>
+            </div>
+            <table class="nlp-raster" aria-label="Ein Satz nach den vier Verfahren">
+                <thead><tr><th>Token</th><th>Stoppwort?</th><th>Stamm</th><th>Lemma</th></tr></thead>
+                <tbody id="raster">
+                    <tr class="weg"><td>Die</td><td>ja, entfällt</td><td>–</td><td>–</td></tr>
+                    <tr><td>alten</td><td>nein</td><td>alt</td><td>alt</td></tr>
+                    <tr><td>Häuser</td><td>nein</td><td>haus</td><td>Haus</td></tr>
+                    <tr><td>standen</td><td>nein</td><td>stand</td><td>stehen</td></tr>
+                    <tr><td>früher</td><td>nein</td><td>fruh</td><td>früh</td></tr>
+                    <tr class="weg"><td>am</td><td>ja, entfällt</td><td>–</td><td>–</td></tr>
+                    <tr><td>Fluss</td><td>nein</td><td>fluss</td><td>Fluss</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <nav class="nlp-inhalt" aria-label="Inhalt">
+            <a href="#nlp">Was ist NLP?</a>
+            <a href="#zellen">Bedienung</a>
+            <a href="#tokenisierung">Tokenisierung</a>
+            <a href="#stoppwoerter">Stoppwörter</a>
+            <a href="#stemming">Stemming</a>
+            <a href="#lemmatisierung">Lemmatisierung</a>
+            <a href="#pipeline">Pipeline</a>
+            <a href="#ir">IR</a>
+            <a href="#ml">ML</a>
+            <a href="#llm">LLMs</a>
+            <a href="#dh">Digital Humanities</a>
+            <a href="#wann">Entscheidungshilfe</a>
+            <a href="#aufgaben">Aufgaben</a>
+            <a href="#technik">Technik</a>
+        </nav>
+
+        <article class="guide-article">
+
+            <h2 id="nlp">Was ist NLP?</h2>
+            <p><strong>Natural Language Processing</strong> (deutsch: maschinelle Sprachverarbeitung) umfasst Verfahren, mit denen Computer Texte in natürlicher Sprache analysieren oder erzeugen. Für einen Rechner ist ein Text zunächst nur eine Folge von Zeichen. Erst durch Zerlegen und Zuordnen entstehen Einheiten, mit denen man zählen, suchen und lernen kann.</p>
+            <p>Natürliche Sprache ist dabei auf jeder Ebene mehrdeutig:</p>
+            <table class="stapel">
+                <thead><tr><th>Ebene</th><th>Frage</th><th>Beispiel für Mehrdeutigkeit</th></tr></thead>
+                <tbody>
+                    <tr><td>Morphologie</td><td>Wie ist das Wort gebaut?</td><td><em>Staubecken</em>: Stau-Becken oder Staub-Ecken</td></tr>
+                    <tr><td>Syntax</td><td>Wie hängen die Wörter zusammen?</td><td><em>Er sah den Mann mit dem Fernrohr.</em></td></tr>
+                    <tr><td>Semantik</td><td>Was bedeutet das Wort hier?</td><td><em>Bank</em>: Sitzgelegenheit oder Geldinstitut</td></tr>
+                    <tr><td>Pragmatik</td><td>Was ist gemeint?</td><td><em>Es zieht!</em> als Bitte, das Fenster zu schließen</td></tr>
+                </tbody>
+            </table>
+            <p>Methodisch kamen nacheinander drei Ansätze hinzu: handgeschriebene Regeln, statistische Modelle und neuronale Netze. Sie lösen einander nicht vollständig ab. Auch ein großes Sprachmodell beginnt mit einer Tokenisierung.</p>
+            <p>Die vier Verfahren hier gehören zur <strong>Vorverarbeitung</strong>. Tokenisierung braucht fast jede Anwendung. Die anderen drei sind Entscheidungen: Sie verkleinern das Vokabular und werfen dafür Information weg.</p>
+
+            <h2 id="zellen">So bedienst du die Zellen</h2>
+            <p>Jede Zelle verhält sich wie in einem Jupyter Notebook: Code ändern, ausführen, Ergebnis darunter lesen. Variablen bleiben zwischen den Zellen erhalten. Baut eine Zelle auf früheren auf, werden diese automatisch zuerst ausgeführt. Vor dem ersten Start siehst du die gespeicherte Ausgabe des Originalcodes.</p>
+            <ul>
+                <li><kbd>Shift</kbd> + <kbd>Enter</kbd> führt die Zelle aus, <kbd>Tab</kbd> rückt ein. Mit <kbd>Esc</kbd> und dann <kbd>Tab</kbd> verlässt du das Feld per Tastatur.</li>
+                <li>Endlosschleife gebaut? Der Knopf wird beim Rechnen zu „Stopp“.</li>
+                <li>Deine Änderungen bleiben nur in deinem Browser gespeichert.</li>
+            </ul>
+            <div class="nlp-leiste">
+                <button class="nlp-knopf haupt" type="button" id="alle">Alle Zellen ausführen</button>
+                <button class="nlp-knopf" type="button" id="neustart">Python neu starten</button>
+                <button class="nlp-knopf" type="button" id="notebook">Als Notebook laden (.ipynb)</button>
+                <span class="nlp-klein" id="pyStatus" role="status">Python ist noch nicht geladen.</span>
+            </div>
+            <noscript><p><strong>Für die Python-Zellen muss JavaScript aktiviert sein.</strong></p></noscript>
+            <details>
+                <summary>Hilfsfunktionen für die Darstellung ansehen</summary>
+                <p><code>chips()</code>, <code>balken()</code> und <code>tabelle()</code> sind keine Bibliotheksfunktionen, sondern gehören zu dieser Seite. Du kannst sie in jeder Zelle benutzen.</p>
+                <pre><code id="helferAnsicht"></code></pre>
+            </details>
+<script type="text/x-python" id="helfer" data-intern>
+import json
+
+def _zeige(daten):
+    """Schickt eine Darstellung an die Webseite. Im Notebook wird stattdessen Text gedruckt."""
+    try:
+        from _seite import zeige
+    except ImportError:
+        if daten["typ"] == "chips":
+            print(daten["titel"], [t for t, _ in daten["werte"]])
+        elif daten["typ"] == "balken":
+            print(daten["titel"])
+            for name, wert in daten["werte"]:
+                print(f"  {name:20} {wert}")
+        else:
+            for zeile in [daten["kopf"], *daten["werte"]]:
+                print(" | ".join(zeile))
+    else:
+        zeige(json.dumps(daten))
+
+def chips(tokens, titel="", weg=()):
+    """Zeigt Tokens als farbige Kästchen. Tokens in `weg` erscheinen durchgestrichen."""
+    _zeige({"typ": "chips", "titel": titel, "werte": [[str(t), t in weg] for t in tokens]})
+
+def balken(paare, titel=""):
+    """Balkendiagramm aus (Name, Zahl)-Paaren."""
+    _zeige({"typ": "balken", "titel": titel, "werte": [[str(n), round(w, 3)] for n, w in paare]})
+
+def tabelle(zeilen, kopf):
+    """Tabelle aus einer Liste von Zeilen."""
+    _zeige({"typ": "tabelle", "kopf": [str(k) for k in kopf],
+            "werte": [[str(z) for z in zeile] for zeile in zeilen]})
+</script>
+
+            <h2 id="tokenisierung">Tokenisierung</h2>
+            <p>Tokenisierung zerlegt eine Zeichenkette in eine Folge von Einheiten. Alles Weitere arbeitet nur noch mit diesen Einheiten, deshalb pflanzt sich ein Fehler an dieser Stelle durch die gesamte Verarbeitung fort.</p>
+            <div class="definition">
+                <p><strong>Definition.</strong> Sei Σ ein Alphabet und V ⊆ Σ<sup>+</sup> ein Vokabular. Ein Tokenisierer ist eine Abbildung</p>
+                <p class="formel">τ : Σ* → V*, &nbsp; τ(s) = (t<sub>1</sub>, …, t<sub>n</sub>)</p>
+                <p>Er heißt <strong>verlustfrei</strong>, wenn s aus τ(s) rekonstruierbar ist. Ein <strong>Token</strong> ist ein einzelnes Vorkommen t<sub>i</sub>, ein <strong>Type</strong> ein Element der Menge {t<sub>1</sub>, …, t<sub>n</sub>}.</p>
+            </div>
+            <p>Beispiel: „der Dom und der Turm“ hat fünf Tokens, aber nur vier Types, weil <em>der</em> zweimal vorkommt.</p>
+
+            <h3>Naive Ansätze im Vergleich</h3>
+            <p>An Leerzeichen zu trennen, lässt Satzzeichen an den Wörtern kleben. Nur Wortzeichen zu behalten, zerreißt das Datum.</p>
+<script type="text/x-python" id="tok-naiv" data-titel="Drei einfache Tokenisierer">
+import re
+
+text = "Am 1.7.2018 stand's fest: Der Naumburger Dom ist Welterbe!"
+
+chips(text.split(), "Leerzeichen: text.split()")
+chips(re.findall(r"\w+", text), r"Wortzeichen: \w+")
+chips(list("Naumburger Dom"), "Einzelne Zeichen")
+</script>
+
+            <h3>Ein regelbasierter Tokenisierer</h3>
+            <p>Ein regulärer Ausdruck kann Sonderfälle vor den allgemeinen Fall stellen. Die Alternativen werden von oben nach unten geprüft, die <strong>Reihenfolge</strong> ist also Teil der Logik.</p>
+<script type="text/x-python" id="tok-regex" data-titel="Tokenisierer mit Sonderfällen">
+import re
+
+MUSTER = re.compile(r"""
+    https?://\S+[^\s.,;!?]                       # Webadressen
+  | (?:z\.\s?B|d\.\s?h|u\.\s?a|Dr|Prof|Nr|ca)\.  # Abkürzungen
+  | \d+(?:[.,:]\d+)*                             # Zahlen, Daten, Uhrzeiten
+  | \w+(?:[-'’]\w+)*                             # Wörter, auch mit Bindestrich
+  | [^\w\s]                                      # einzelne Satzzeichen
+""", re.VERBOSE)
+
+def tokenisiere(text):
+    return MUSTER.findall(text)
+
+def nur_woerter(tokens):
+    return [t for t in tokens if t[0].isalpha()]
+
+satz = "Prof. Meyer läuft z. B. 3,5 km auf dem Saale-Radweg, siehe https://example.org/weg."
+chips(tokenisiere(satz), "tokenisiere(satz)")
+
+tokens = tokenisiere("der Dom und der Turm")
+print("Tokens:", len(tokens), "| Types:", len(set(tokens)))
+</script>
+
+            <h3>Satzgrenzen</h3>
+            <p>Auch Sätze müssen erkannt werden. Ein Punkt beendet nicht immer einen Satz. Der Tokenisierer von oben hilft, weil er den Punkt in <em>Dr.</em> nicht als eigenes Token ausgibt. An der Ordnungszahl scheitert er noch; das reparierst du in <a href="#aufgaben">Aufgabe 3</a>.</p>
+<script type="text/x-python" id="tok-saetze" data-titel="Sätze trennen" data-braucht="tok-regex">
+absatz = "Dr. Meyer kam am 3. Mai nach Jena. Er blieb ca. zwei Wochen."
+
+chips(re.split(r"(?<=[.!?])\s+", absatz), "Naiv: nach jedem Punkt trennen")
+
+def saetze(text):
+    satz, ergebnis = [], []
+    for token in tokenisiere(text):
+        satz.append(token)
+        if token in ".!?":
+            ergebnis.append(" ".join(satz))
+            satz = []
+    if satz:
+        ergebnis.append(" ".join(satz))
+    return ergebnis
+
+chips(saetze(absatz), "Mit Tokenisierer: Abkürzungen bleiben ganz")
+</script>
+
+            <h3>Zeichen sind nicht gleich Zeichen</h3>
+            <p>Dasselbe <em>ä</em> kann in Unicode als ein Zeichen oder als <em>a</em> plus Trema gespeichert sein. Beides sieht gleich aus und ist trotzdem ungleich. Das begegnet einem oft bei Texten aus PDF und OCR. Deshalb normalisiert man vor dem Tokenisieren, meist auf die Form NFC.</p>
+<script type="text/x-python" id="tok-unicode" data-titel="Unicode, Bytes und Normalisierung">
+import unicodedata
+
+a = "Häuser"
+b = "Ha\u0308user"          # a + kombinierendes Trema
+print(a, b, "gleich?", a == b)
+print("nach NFC gleich?", a == unicodedata.normalize("NFC", b))
+
+zeilen = []
+for wort in ["Haus", "Häuser", "Straße", "€", "👍"]:
+    daten = wort.encode("utf-8")
+    zeilen.append([wort, len(wort), len(daten), daten.hex(" ")])
+tabelle(zeilen, ["Text", "Zeichen", "Bytes", "UTF-8 (hex)"])
+</script>
+            <p>Die Byte-Spalte ist für Sprachmodelle wichtig: Viele ihrer Tokenisierer arbeiten auf Bytes statt auf Zeichen. So gibt es keine unbekannten Zeichen, weil sich jeder Text mit 256 Grundsymbolen darstellen lässt.</p>
+
+            <h3>Teilwörter: Byte Pair Encoding</h3>
+            <p>Ganze Wörter als Vokabular haben ein Problem: Neue Wörter fehlen darin, und im Deutschen entstehen durch Komposita ständig neue. Einzelne Zeichen vermeiden das, liefern aber sehr lange Folgen. <strong>Teilwörter</strong> sind der Mittelweg.</p>
+            <p>Byte Pair Encoding (BPE) lernt sie aus Daten:</p>
+            <ol>
+                <li>Zerlege jedes Wort in einzelne Zeichen.</li>
+                <li>Zähle alle benachbarten Paare, gewichtet mit der Worthäufigkeit.</li>
+                <li>Verschmilz das häufigste Paar zu einem neuen Symbol.</li>
+                <li>Wiederhole ab Schritt 2, bis die gewünschte Vokabulargröße erreicht ist.</li>
+            </ol>
+<script type="text/x-python" id="bpe-training" data-titel="BPE trainieren">
+from collections import Counter
+
+# Wort -> Häufigkeit im (erfundenen) Korpus
+KORPUS = {"burg": 5, "naumburg": 4, "merseburg": 3, "burgen": 2, "bergen": 3}
+SCHRITTE = 8
+
+def verschmilz(symbole, paar):
+    neu, i = [], 0
+    while i < len(symbole):
+        if tuple(symbole[i:i + 2]) == paar:
+            neu.append(symbole[i] + symbole[i + 1])
+            i += 2
+        else:
+            neu.append(symbole[i])
+            i += 1
+    return neu
+
+def trainiere_bpe(korpus, schritte):
+    woerter = {w: list(w) for w in korpus}
+    regeln, protokoll = [], []
+    for nr in range(1, schritte + 1):
+        paare = Counter()
+        for wort, symbole in woerter.items():
+            for paar in zip(symbole, symbole[1:]):
+                paare[paar] += korpus[wort]
+        if not paare:
+            break
+        paar, anzahl = paare.most_common(1)[0]
+        regeln.append(paar)
+        woerter = {w: verschmilz(s, paar) for w, s in woerter.items()}
+        protokoll.append([nr, " + ".join(paar), anzahl, " ".join(woerter["naumburg"])])
+    return regeln, protokoll
+
+REGELN, protokoll = trainiere_bpe(KORPUS, SCHRITTE)
+tabelle(protokoll, ["Schritt", "Paar", "Anzahl", "naumburg danach"])
+</script>
+            <p>Nach drei Schritten hat der Algorithmus <em>burg</em> gefunden, ohne etwas über deutsche Wortbildung zu wissen. Das gelernte Teilstück ist allein durch Häufigkeit entstanden. Nicht jedes Teilwort ist deshalb sprachlich sinnvoll.</p>
+            <p>Beim Anwenden werden die gelernten Regeln in derselben Reihenfolge auf neue Wörter angewendet:</p>
+<script type="text/x-python" id="bpe-anwenden" data-titel="BPE auf unbekannte Wörter anwenden" data-braucht="bpe-training">
+def bpe(wort):
+    symbole = list(wort)
+    for paar in REGELN:
+        symbole = verschmilz(symbole, paar)
+    return symbole
+
+for wort in ["naumburg", "freyburg", "burgenbau", "dom"]:
+    chips(bpe(wort), wort)
+</script>
+            <p>Setze <code>SCHRITTE</code> in der Trainingszelle auf 2 oder 20 und führe beide Zellen erneut aus. Mehr Schritte ergeben längere Tokens und ein größeres Vokabular.</p>
+
+            <table class="stapel">
+                <thead><tr><th>Verfahren</th><th>Idee</th><th>Beispielmodell</th></tr></thead>
+                <tbody>
+                    <tr><td>BPE</td><td>Häufigstes Paar verschmelzen</td><td>GPT-2 (auf Bytes)</td></tr>
+                    <tr><td>WordPiece</td><td>Paar verschmelzen, das die Likelihood am stärksten erhöht</td><td>BERT</td></tr>
+                    <tr><td>Unigram</td><td>Mit großem Vokabular starten und unwichtige Teile streichen</td><td>T5</td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="stoppwoerter">Stoppwörter entfernen</h2>
+            <p>Die häufigsten Wörter eines Textes sind meist Artikel, Präpositionen und Konjunktionen. Sie tragen Grammatik, sagen aber wenig über das Thema.</p>
+            <div class="definition">
+                <p><strong>Definition.</strong> Zu einer Menge S ⊂ V von Stoppwörtern ist der Filter die Teilfolge</p>
+                <p class="formel">f<sub>S</sub>(t<sub>1</sub>, …, t<sub>n</sub>) = (t<sub>i</sub> | t<sub>i</sub> ∉ S)</p>
+                <p>Die Reihenfolge bleibt erhalten. S ist nicht naturgegeben, sondern wird passend zur Aufgabe gewählt.</p>
+            </div>
+            <p>Wir arbeiten ab hier mit sechs kurzen, für diesen Guide erfundenen Dokumenten.</p>
+<script type="text/x-python" id="stop-haeufig" data-titel="Welche Wörter sind am häufigsten?" data-braucht="tok-regex">
+from collections import Counter
+
+DOKUMENTE = {
+    "d1": "Das alte Haus am Markt wurde im Mittelalter gebaut.",
+    "d2": "Viele Häuser der Stadt haben einen Keller aus Stein.",
+    "d3": "Im Archiv liegen Briefe und Urkunden aus dem Mittelalter.",
+    "d4": "Die Urkunde nennt den Bau einer Kirche und eines Hauses.",
+    "d5": "Der Zug fährt an der Saale entlang in die Stadt.",
+    "d6": "Die Archivarin sucht einen Brief über die Kirche.",
+}
+alle_tokens = [t.lower() for d in DOKUMENTE.values() for t in nur_woerter(tokenisiere(d))]
+balken(Counter(alle_tokens).most_common(12), "Häufigste Wörter der Sammlung")
+</script>
+            <p>In großen Korpora folgt die Verteilung ungefähr dem <strong>Zipfschen Gesetz</strong>: Das Wort auf Rang r kommt etwa proportional zu 1/r vor. Wenige Wörter machen also einen großen Teil des Textes aus.</p>
+<script type="text/x-python" id="stop-filter" data-titel="Stoppwortfilter und seine Falle" data-braucht="tok-regex">
+STOPPWOERTER = set("""
+    der die das den dem des ein eine einen einem einer eines und oder aber
+    in im an am auf aus bei mit nach von vom zu zum zur über für gegen
+    ist sind war waren wird wurde wurden hat haben ich du er sie es wir ihr
+    nicht kein auch sehr so wie wer was
+""".split())
+
+def ohne_stoppwoerter(tokens):
+    return [t for t in tokens if t.lower() not in STOPPWOERTER]
+
+for satz in ["Das alte Haus am Markt wurde im Mittelalter gebaut",
+             "Das Buch ist nicht gut",
+             "Wer war das"]:
+    tokens = tokenisiere(satz)
+    entfernt = [t for t in tokens if t.lower() in STOPPWOERTER]
+    chips(tokens, f"{len(entfernt)} von {len(tokens)} Tokens entfernt", weg=entfernt)
+</script>
+            <p>Der zweite Satz kehrt seine Bedeutung um: Übrig bleiben nur <em>Buch</em> und <em>gut</em>. Vom dritten Satz bleibt gar nichts. Für eine Stimmungsanalyse gehört <em>nicht</em> deshalb aus der Liste gestrichen.</p>
+            <h3>Gewichten statt löschen</h3>
+            <p>Die <strong>inverse Dokumentfrequenz</strong> löst das Problem weicher. Ein Wort, das in vielen Dokumenten steht, bekommt ein kleines Gewicht. Mit N Dokumenten und df(t) Dokumenten, die t enthalten:</p>
+            <p class="formel">idf(t) = ln( N / df(t) )</p>
+<script type="text/x-python" id="stop-idf" data-titel="IDF: seltene Wörter zählen mehr" data-braucht="stop-haeufig">
+import math
+
+N = len(DOKUMENTE)
+df = Counter()
+for text in DOKUMENTE.values():
+    df.update({t.lower() for t in nur_woerter(tokenisiere(text))})
+
+auswahl = ["die", "der", "und", "stadt", "kirche", "saale"]
+balken([(t, math.log(N / df[t])) for t in auswahl], "idf(t)")
+</script>
+
+            <h2 id="stemming">Stemming</h2>
+            <p>Stemming schneidet Endungen nach festen Regeln ab, damit verschiedene Formen eines Wortes zusammenfallen. Das Ergebnis muss kein echtes Wort sein.</p>
+            <div class="definition">
+                <p><strong>Definition.</strong> Ein Stemmer ist eine Abbildung σ : V → Σ<sup>+</sup>, die ohne Wörterbuch und ohne Kontext auskommt. Sie zerlegt das Vokabular in Klassen</p>
+                <p class="formel">v ~ w &nbsp;⇔&nbsp; σ(v) = σ(w)</p>
+                <p><strong>Overstemming</strong>: v ~ w, obwohl die Wörter nicht zusammengehören. <strong>Understemming</strong>: v ≁ w, obwohl sie zusammengehören.</p>
+            </div>
+<script type="text/x-python" id="stem-naiv" data-titel="Ein Stemmer in fünf Zeilen">
+ENDUNGEN = ["ern", "en", "er", "es", "em", "e", "s"]
+
+def stemme_naiv(wort):
+    wort = wort.lower()
+    for endung in ENDUNGEN:
+        if wort.endswith(endung) and len(wort) - len(endung) >= 3:
+            return wort[:-len(endung)]
+    return wort
+
+woerter = ["Kirche", "Kirchen", "Haus", "Häuser", "Brief", "Briefes", "Messer", "messen"]
+tabelle([[w, stemme_naiv(w)] for w in woerter], ["Wort", "Stamm"])
+</script>
+            <p><em>Kirche</em> und <em>Kirchen</em> fallen zusammen. <em>Haus</em> und <em>Häuser</em> bleiben wegen des Umlauts getrennt (Understemming), <em>Messer</em> und <em>messen</em> werden verschmolzen (Overstemming).</p>
+            <h3>Der Snowball-Stemmer für Deutsch</h3>
+            <p>Der verbreitete Snowball-Algorithmus ist vorsichtiger. Er streicht Endungen nur in bestimmten Wortbereichen: <strong>R1</strong> beginnt hinter dem ersten Konsonanten, der auf einen Vokal folgt, <strong>R2</strong> ist dieselbe Regel noch einmal innerhalb von R1. Am Ende werden Umlaute aufgelöst.</p>
+<script type="text/x-python" id="stem-snowball" data-titel="Snowball Deutsch, nachgebaut">
+import re
+
+VOKALE = "aeiouyäöü"
+
+def bereich(wort, start=0):
+    """Position hinter dem ersten Nicht-Vokal, der auf einen Vokal folgt."""
+    for i in range(start + 1, len(wort)):
+        if wort[i] not in VOKALE and wort[i - 1] in VOKALE:
+            return i + 1
+    return len(wort)
+
+def stemme(wort):
+    w = wort.lower().replace("ß", "ss")
+    # u und y zwischen Vokalen gelten als Konsonanten (großgeschrieben)
+    w = re.sub(f"(?<=[{VOKALE}])[uy](?=[{VOKALE}])", lambda m: m[0].upper(), w)
+    r1 = bereich(w)
+    r2 = bereich(w, r1)
+    r1 = max(r1, 3)
+
+    def passend(endungen, ab):
+        """Längste Endung, die vollständig im Bereich ab Position `ab` liegt."""
+        for e in sorted(endungen, key=len, reverse=True):
+            if w.endswith(e):
+                return e if len(w) - len(e) >= ab else ""
+        return ""
+
+    # Schritt 1: Beugungsendungen
+    e = passend(["em", "ern", "er", "e", "en", "es", "s"], r1)
+    if e == "s":
+        if w[-2] in "bdfghklmnrt":
+            w = w[:-1]
+    elif e:
+        w = w[:-len(e)]
+        if e in ("e", "en", "es") and w.endswith("niss"):
+            w = w[:-1]
+
+    # Schritt 2: Steigerung und Verbendungen
+    e = passend(["en", "er", "est", "st"], r1)
+    if e == "st":
+        if len(w) >= 6 and w[-3] in "bdfghklmnt":
+            w = w[:-2]
+    elif e:
+        w = w[:-len(e)]
+
+    # Schritt 3: Ableitungssilben
+    e = passend(["end", "ung", "ig", "ik", "isch", "lich", "heit", "keit"], r2)
+    rest = w[:-len(e)] if e else w
+    if e in ("end", "ung"):
+        w = rest
+        if w.endswith("ig") and len(w) - 2 >= r2 and w[-3] != "e":
+            w = w[:-2]
+    elif e in ("ig", "ik", "isch"):
+        w = rest if rest[-1] != "e" else w
+    elif e in ("lich", "heit"):
+        w = rest
+        if w.endswith(("er", "en")) and len(w) - 2 >= r1:
+            w = w[:-2]
+    elif e == "keit":
+        w = rest
+        for silbe in ("lich", "ig"):
+            if w.endswith(silbe) and len(w) - len(silbe) >= r2:
+                w = w[:-len(silbe)]
+                break
+
+    return w.lower().translate(str.maketrans("äöü", "aou"))
+
+woerter = ["Haus", "Häuser", "Hauses", "Kirche", "Kirchen", "Urkunde", "Urkunden",
+           "Zeitung", "Freundlichkeit", "Messer", "messen", "gehen", "ging"]
+tabelle([[w, stemme(w)] for w in woerter], ["Wort", "Stamm"])
+</script>
+            <p><em>Häuser</em> und <em>Hauses</em> finden jetzt zu <em>haus</em>. Zwei Fehler bleiben: <em>Messer</em> und <em>messen</em> fallen weiter zusammen, <em>gehen</em> und <em>ging</em> bleiben getrennt. Regeln über Endungen können das nicht wissen. Dafür braucht man ein Wörterbuch.</p>
+            <p>In eigenen Projekten nimmst du die fertige Bibliothek:</p>
+            <pre data-sprache="Python, lokal"><code>from nltk.stem.snowball import SnowballStemmer
+
+stemmer = SnowballStemmer("german")
+print(stemmer.stem("Häuser"))   # haus</code></pre>
+
+            <h2 id="lemmatisierung">Lemmatisierung</h2>
+            <p>Lemmatisierung führt eine Wortform auf ihre Grundform im Wörterbuch zurück, das <strong>Lemma</strong>. Aus <em>ging</em> wird <em>gehen</em>, aus <em>besser</em> wird <em>gut</em>.</p>
+            <div class="definition">
+                <p><strong>Definition.</strong> Sei P die Menge der Wortarten und L ⊂ V die Menge der Grundformen. Ein Lemmatisierer ist eine Abbildung</p>
+                <p class="formel">λ : V × P → L</p>
+                <p>Anders als σ benötigt λ die Wortart, denn dieselbe Form kann zu verschiedenen Lemmata gehören.</p>
+            </div>
+            <p>Im Satz „Sie sucht Hilfe gegen die Sucht“ steht <em>sucht</em> zweimal: einmal für <em>suchen</em>, einmal für <em>Sucht</em>. Der Stemmer sieht nur Buchstaben und liefert beide Male dasselbe.</p>
+<script type="text/x-python" id="lemma" data-titel="Lexikon plus Wortart" data-braucht="stop-filter stem-snowball">
+# (Form in Kleinbuchstaben, ist Nomen?) -> Lemma
+LEXIKON = {
+    ("häuser", True): "Haus", ("hauses", True): "Haus",
+    ("kirchen", True): "Kirche", ("urkunden", True): "Urkunde",
+    ("briefe", True): "Brief", ("briefes", True): "Brief",
+    ("arme", True): "Arm", ("arme", False): "arm",
+    ("sucht", True): "Sucht", ("sucht", False): "suchen",
+    ("ging", False): "gehen", ("gehen", False): "gehen",
+    ("standen", False): "stehen", ("liegen", False): "liegen",
+    ("fährt", False): "fahren", ("nennt", False): "nennen",
+    ("gebaut", False): "bauen", ("wurde", False): "werden",
+    ("alte", False): "alt", ("alten", False): "alt",
+    ("viele", False): "viel", ("früher", False): "früh",
+    ("besser", False): "gut", ("war", False): "sein", ("waren", False): "sein",
+}
+
+def ist_nomen(tokens, i):
+    """Grobe Regel: im Deutschen werden Nomen großgeschrieben."""
+    if i == 0:                      # Satzanfang ist immer groß: im Lexikon nachsehen
+        return (tokens[0].lower(), True) in LEXIKON
+    return tokens[i][0].isupper()
+
+def lemmatisiere(tokens):
+    return [LEXIKON.get((t.lower(), ist_nomen(tokens, i)), t)
+            for i, t in enumerate(tokens)]
+
+for satz in ["Sie sucht Hilfe gegen die Sucht", "Der arme Hund hob die Arme"]:
+    tokens = tokenisiere(satz)
+    tabelle(zip(tokens, [stemme(t) for t in tokens], lemmatisiere(tokens)),
+            ["Token", "Stamm", "Lemma"])
+</script>
+            <p>Das Lexikon ist hier winzig. Unbekannte Formen gibt der Code unverändert zurück. Echte Lemmatisierer nutzen große Lexika oder gelernte Modelle und bestimmen die Wortart aus dem Satz:</p>
+            <pre data-sprache="Python, lokal"><code># pip install spacy
+# python -m spacy download de_core_news_sm
+import spacy
+
+nlp = spacy.load("de_core_news_sm")
+for token in nlp("Sie sucht Hilfe gegen die Sucht."):
+    print(token.text, token.pos_, token.lemma_)</code></pre>
+            <table class="stapel">
+                <thead><tr><th>Kriterium</th><th>Stemming</th><th>Lemmatisierung</th></tr></thead>
+                <tbody>
+                    <tr><td>Ergebnis</td><td>Wortrest, oft kein echtes Wort</td><td>Grundform aus dem Wörterbuch</td></tr>
+                    <tr><td>Benötigt</td><td>Regeln</td><td>Lexikon oder Modell, dazu die Wortart</td></tr>
+                    <tr><td>Tempo</td><td>sehr schnell</td><td>langsamer</td></tr>
+                    <tr><td>Unregelmäßige Formen</td><td>werden nicht erkannt</td><td>werden erkannt, wenn sie bekannt sind</td></tr>
+                    <tr><td>Typischer Einsatz</td><td>Suchmaschinen</td><td>Korpusanalyse, lesbare Auswertungen</td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="pipeline">Alles zusammen: die Pipeline</h2>
+            <p>In der Praxis schaltet man die Schritte hintereinander. Die Reihenfolge ist wichtig: Die Lemmatisierung läuft hier auf dem vollständigen Satz, weil sie den Kontext braucht. Erst danach fallen die Stoppwörter weg.</p>
+<script type="text/x-python" id="pipe" data-titel="Pipeline mit Vokabulargröße" data-braucht="stop-haeufig lemma">
+def pipeline(text, stoppwoerter=True, form="stamm"):
+    """form: "stamm", "lemma" oder "wort"."""
+    tokens = nur_woerter(tokenisiere(text))
+    ziel = {"stamm": [stemme(t) for t in tokens],
+            "lemma": lemmatisiere(tokens),
+            "wort": [t.lower() for t in tokens]}[form]
+    return [z for t, z in zip(tokens, ziel)
+            if not (stoppwoerter and t.lower() in STOPPWOERTER)]
+
+def analysiere(satz):
+    """Zeilen für die Tabelle ganz oben auf der Seite."""
+    tokens = nur_woerter(tokenisiere(satz))
+    return [[t, "ja, entfällt", "–", "–"] if t.lower() in STOPPWOERTER
+            else [t, "nein", stemme(t), l]
+            for t, l in zip(tokens, lemmatisiere(tokens))]
+
+chips(pipeline(DOKUMENTE["d2"], form="wort"), "Wörter ohne Stoppwörter")
+chips(pipeline(DOKUMENTE["d2"], form="stamm"), "Stämme")
+chips(pipeline(DOKUMENTE["d2"], form="lemma"), "Lemmata")
+
+def vokabular(**optionen):
+    return len({t for d in DOKUMENTE.values() for t in pipeline(d, **optionen)})
+
+balken([("nur Tokens", vokabular(stoppwoerter=False, form="wort")),
+        ("ohne Stoppwörter", vokabular(form="wort")),
+        ("mit Stemming", vokabular(form="stamm")),
+        ("mit Lemmata", vokabular(form="lemma"))], "Verschiedene Terme in der Sammlung")
+</script>
+
+            <h2 id="ir">Anwendung: Information Retrieval</h2>
+            <p>Eine Suchmaschine liest nicht bei jeder Anfrage alle Dokumente. Sie baut vorher einen <strong>invertierten Index</strong>: Zu jedem Term steht dort, in welchen Dokumenten er vorkommt. Anfrage und Dokumente müssen dieselbe Vorverarbeitung durchlaufen, sonst passen die Terme nicht zusammen.</p>
+<script type="text/x-python" id="ir-index" data-titel="Invertierter Index" data-braucht="pipe">
+from collections import defaultdict
+
+def baue_index(**optionen):
+    index = defaultdict(Counter)
+    for doc_id, text in DOKUMENTE.items():
+        for term in pipeline(text, **optionen):
+            index[term][doc_id] += 1
+    return index
+
+index = baue_index(form="stamm")
+tabelle([[term, ", ".join(index[term])] for term in ["haus", "kirch", "brief", "urkund", "stadt"]],
+        ["Term", "Dokumente"])
+</script>
+            <p>Die Reihenfolge der Treffer bestimmt eine Bewertungsfunktion. Ein bewährter Standard ist <strong>BM25</strong>:</p>
+            <p class="formel breit">score(q, d) = Σ<sub>t ∈ q</sub> idf(t) · tf(t,d) · (k<sub>1</sub> + 1) / ( tf(t,d) + k<sub>1</sub> · (1 − b + b · |d| / avgdl) )</p>
+            <p>Dabei ist tf(t,d) die Häufigkeit von t in d, |d| die Dokumentlänge und avgdl die mittlere Länge. k<sub>1</sub> bremst den Effekt von Wiederholungen, b gleicht lange Dokumente aus. Für idf nutzt BM25 meist eine geglättete Variante.</p>
+<script type="text/x-python" id="ir-bm25" data-titel="Suchen mit BM25" data-braucht="ir-index">
+import math
+
+def suche(anfrage, k1=1.2, b=0.75, **optionen):
+    index = baue_index(**optionen)
+    laenge = {d: len(pipeline(t, **optionen)) for d, t in DOKUMENTE.items()}
+    schnitt = sum(laenge.values()) / len(laenge)
+    punkte = Counter()
+    for term in pipeline(anfrage, **optionen):
+        treffer = index.get(term, {})
+        idf = math.log(1 + (len(DOKUMENTE) - len(treffer) + 0.5) / (len(treffer) + 0.5))
+        for d, tf in treffer.items():
+            punkte[d] += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * laenge[d] / schnitt))
+    return punkte.most_common()
+
+ANFRAGE = "Häuser im Mittelalter"
+for form in ["wort", "stamm"]:
+    balken([(f"{d}: {DOKUMENTE[d][:34]}…", p) for d, p in suche(ANFRAGE, form=form)],
+           f"„{ANFRAGE}“ mit form={form!r}")
+</script>
+            <p>Ohne Stemming fehlt d4 ganz, denn dort steht <em>Hauses</em>. Mit Stemming rückt d1 nach vorn, das als einziges Dokument beide Begriffe enthält. Stemming erhöht also typischerweise den <strong>Recall</strong>. Overstemming kann dafür die <strong>Precision</strong> senken.</p>
+            <p>In PyTerrier stellst du dieselben Schritte beim Indexieren ein:</p>
+            <pre data-sprache="Python, lokal"><code>import pyterrier as pt
+
+indexer = pt.IterDictIndexer(
+    "./index",
+    tokeniser=pt.TerrierTokeniser.utf,      # wichtig für Umlaute
+    stemmer=pt.TerrierStemmer.german,
+    stopwords=pt.TerrierStopwords.none,     # die Standardliste ist englisch
+)
+index_ref = indexer.index([{"docno": "d1", "text": "Das alte Haus am Markt"}])</code></pre>
+
+            <h2 id="ml">Anwendung: maschinelles Lernen</h2>
+            <p>Klassische Lernverfahren erwarten Zahlen fester Länge. Das <strong>Bag-of-Words-Modell</strong> zählt dafür, wie oft jeder Term vorkommt, und ignoriert die Reihenfolge. Hier entscheidet ein Naive-Bayes-Klassifikator, ob eine (erfundene) Buchkritik positiv ist. Er wählt die Klasse c mit dem größten Wert:</p>
+            <p class="formel">log P(c) + Σ<sub>i</sub> log P(t<sub>i</sub> | c)</p>
+<script type="text/x-python" id="ml-bayes" data-titel="Stimmung erkennen mit Naive Bayes" data-braucht="stop-filter">
+import math
+from collections import Counter
+
+TRAINING = [
+    ("sehr gut erzählt", "positiv"), ("ein gutes und schönes Buch", "positiv"),
+    ("spannend und gut", "positiv"), ("schön gemacht", "positiv"),
+    ("nicht gut erzählt", "negativ"), ("nicht spannend", "negativ"),
+    ("leider nicht schön", "negativ"), ("langweilig und schlecht", "negativ"),
+]
+
+def trainiere(merkmale):
+    zaehler = {"positiv": Counter(), "negativ": Counter()}
+    for text, klasse in TRAINING:
+        zaehler[klasse].update(merkmale(text))
+    return zaehler
+
+def wahrscheinlichkeit_positiv(text, merkmale):
+    zaehler = trainiere(merkmale)
+    vokabular = set(zaehler["positiv"]) | set(zaehler["negativ"])
+    log_p = {}
+    for klasse, z in zaehler.items():
+        log_p[klasse] = math.log(0.5)                        # beide Klassen gleich häufig
+        for t in merkmale(text):
+            if t in vokabular:                               # Laplace-Glättung: +1
+                log_p[klasse] += math.log((z[t] + 1) / (sum(z.values()) + len(vokabular)))
+    p = {k: math.exp(v) for k, v in log_p.items()}
+    return p["positiv"] / sum(p.values())
+
+alle = lambda text: tokenisiere(text.lower())
+gefiltert = lambda text: ohne_stoppwoerter(alle(text))
+
+kritik = "nicht gut gemacht"
+balken([("mit allen Wörtern", wahrscheinlichkeit_positiv(kritik, alle)),
+        ("ohne Stoppwörter", wahrscheinlichkeit_positiv(kritik, gefiltert))],
+       f"P(positiv) für „{kritik}“")
+</script>
+            <p>Derselbe Klassifikator, dieselben Daten: Der Stoppwortfilter löscht <em>nicht</em> und kippt damit das Urteil. Vorverarbeitung gehört deshalb zum Modell und wird mitgetestet, nicht vorab festgelegt.</p>
+
+            <h2 id="llm">Anwendung: große Sprachmodelle</h2>
+            <p>Ein Large Language Model (LLM) bekommt keine Buchstaben zu sehen. Der Text wird in Teilwörter zerlegt, jedes Teilwort durch eine Nummer ersetzt und jede Nummer durch einen Vektor, das <strong>Embedding</strong>. Stoppwörter, Endungen und Satzzeichen bleiben erhalten, denn das Modell nutzt sie.</p>
+<script type="text/x-python" id="llm-ids" data-titel="Vom Text zu Token-IDs und zurück" data-braucht="bpe-anwenden">
+grundzeichen = sorted(set("".join(KORPUS)))
+VOKABULAR = ["<unk>"] + grundzeichen + ["".join(p) for p in REGELN]
+NUMMER = {t: i for i, t in enumerate(VOKABULAR)}
+
+def kodiere(wort):
+    return [NUMMER.get(t, 0) for t in bpe(wort)]
+
+def dekodiere(ids):
+    return "".join(VOKABULAR[i] for i in ids)
+
+for wort in ["naumburg", "bergen", "freyburg"]:
+    chips(bpe(wort), wort)
+    print(kodiere(wort), "->", dekodiere(kodiere(wort)))
+</script>
+            <p><em>freyburg</em> enthält Zeichen, die im Training fehlten, und verliert sie als <code>&lt;unk&gt;</code>. Byte-basierte Tokenisierer vermeiden genau das.</p>
+            <p>Die Tokenisierung erklärt einige Eigenheiten von Sprachmodellen:</p>
+            <ul>
+                <li><strong>Buchstaben zählen</strong> fällt schwer, weil das Modell nur Nummern von Teilwörtern sieht.</li>
+                <li><strong>Kosten und Kontextfenster</strong> werden in Tokens gemessen, nicht in Wörtern.</li>
+                <li><strong>Sprachen sind ungleich teuer.</strong> Was im Training selten war, zerfällt in mehr Tokens. Das trifft auch historische Schreibweisen.</li>
+            </ul>
+            <p>Das Grundprinzip der Textgenerierung ist, das nächste Token vorherzusagen. Ein Bigramm-Modell macht das im Kleinen: Es schaut nur auf ein Wort zurück.</p>
+<script type="text/x-python" id="llm-bigramm" data-titel="Das nächste Token vorhersagen" data-braucht="stop-haeufig">
+from collections import defaultdict
+
+folgt = defaultdict(Counter)
+for text in DOKUMENTE.values():
+    tokens = ["<start>"] + [t.lower() for t in tokenisiere(text)]
+    for a, b in zip(tokens, tokens[1:]):
+        folgt[a][b] += 1
+
+def verteilung(token):
+    gesamt = sum(folgt[token].values())
+    return [(t, n / gesamt) for t, n in folgt[token].most_common()]
+
+balken(verteilung("die"), "P(nächstes Token | „die“)")
+
+satz = ["<start>"]
+while satz[-1] != "." and len(satz) < 12:
+    satz.append(folgt[satz[-1]].most_common(1)[0][0])
+chips(satz[1:], "Immer das wahrscheinlichste Token")
+</script>
+            <p>LLMs berücksichtigen statt eines Wortes einen langen Kontext und lernen die Wahrscheinlichkeiten mit einem neuronalen Netz. Die Ausgabe ist trotzdem in jedem Schritt eine solche Verteilung über Tokens.</p>
+            <p>Bei <strong>Retrieval-Augmented Generation</strong> (RAG) treffen beide Welten aufeinander: Eine Suche wie die BM25-Zelle oben findet passende Textstellen, das Sprachmodell formuliert daraus eine Antwort.</p>
+
+            <h2 id="dh">Anwendung: Digital Humanities</h2>
+            <p>Historische Texte haben keine einheitliche Rechtschreibung. Bevor Wörterbücher und Stemmer greifen, gleicht man Schreibvarianten an. Regeln helfen, erzeugen aber auch neue Fehler (Beispielsatz konstruiert):</p>
+<script type="text/x-python" id="dh-norm" data-titel="Historische Schreibung normalisieren" data-braucht="tok-regex">
+SCHREIBREGELN = [
+    (r"\bv(?=n)", "u"),    # vnd -> und
+    (r"th", "t"),          # Theil -> Teil
+    (r"ey", "ei"),         # seyn -> sein
+]
+
+def normalisiere(wort):
+    neu = wort.lower()
+    for muster, ersatz in SCHREIBREGELN:
+        neu = re.sub(muster, ersatz, neu)
+    return neu.capitalize() if wort[0].isupper() else neu
+
+alt = "Vnd ein Theil muß bey dem Thurm seyn, nahe dem Theater"
+woerter = nur_woerter(tokenisiere(alt))
+tabelle([[w, normalisiere(w)] for w in woerter if w != normalisiere(w)], ["Quelle", "normalisiert"])
+</script>
+            <p>Aus <em>Theater</em> wird fälschlich <em>Teater</em>. Behalte deshalb die Originalform immer neben der normalisierten Form, damit sich jede Änderung am Quellentext prüfen lässt.</p>
+            <p>Ein klassisches Werkzeug der Korpusarbeit ist die Konkordanz: jeder Treffer im Kontext (Keyword in Context, KWIC).</p>
+<script type="text/x-python" id="dh-kwic" data-titel="KWIC-Konkordanz über Stämme" data-braucht="stop-haeufig stem-snowball">
+def kwic(suchwort, fenster=3):
+    zeilen = []
+    for doc_id, text in DOKUMENTE.items():
+        tokens = nur_woerter(tokenisiere(text))
+        for i, t in enumerate(tokens):
+            if stemme(t) == stemme(suchwort):
+                zeilen.append([doc_id, " ".join(tokens[max(0, i - fenster):i]), t,
+                               " ".join(tokens[i + 1:i + 1 + fenster])])
+    return zeilen
+
+tabelle(kwic("Haus"), ["Dok.", "davor", "Treffer", "danach"])
+</script>
+
+            <h2 id="wann">Welches Verfahren wofür?</h2>
+            <p>Die Tabelle nennt übliche Ausgangspunkte. Ob ein Schritt hilft, zeigt nur der Test mit den eigenen Daten.</p>
+            <table class="stapel">
+                <thead><tr><th>Aufgabe</th><th>Tokenisierung</th><th>Stoppwörter entfernen</th><th>Stemming oder Lemma</th></tr></thead>
+                <tbody>
+                    <tr><td>Suche mit BM25</td><td>Wörter</td><td>optional, BM25 gewichtet ohnehin</td><td>Stemming</td></tr>
+                    <tr><td>Themenmodelle, Wortlisten</td><td>Wörter</td><td>ja</td><td>Lemma, weil lesbar</td></tr>
+                    <tr><td>Stimmungsanalyse, klassisch</td><td>Wörter</td><td>nein, zumindest Negationen behalten</td><td>testen</td></tr>
+                    <tr><td>Eigennamen erkennen</td><td>Wörter oder Teilwörter</td><td>nein</td><td>nein, Großschreibung behalten</td></tr>
+                    <tr><td>BERT, LLMs, Embeddings</td><td>Teilwörter des jeweiligen Modells</td><td>nein</td><td>nein</td></tr>
+                    <tr><td>Stilometrie</td><td>Wörter</td><td>nein, gerade Funktionswörter zählen</td><td>meist nein</td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="aufgaben">Aufgaben</h2>
+            <p>Ändere jeweils den markierten Teil und führe die Zelle aus. Sie prüft deine Lösung selbst.</p>
+            <h3>Aufgabe 1: Type-Token-Relation</h3>
+            <p>Die Type-Token-Relation misst, wie abwechslungsreich ein Wortschatz ist: Anzahl der Types geteilt durch Anzahl der Tokens.</p>
+<script type="text/x-python" id="aufgabe-1" data-titel="Aufgabe 1">
+def ttr(tokens):
+    return 0        # <- hier ändern
+
+ergebnis = ttr(["der", "dom", "und", "der", "turm"])
+print("Richtig!" if ergebnis == 0.8 else f"Noch nicht: erwartet 0.8, bekommen {ergebnis}")
+</script>
+            <details><summary>Lösung zeigen</summary><pre><code>def ttr(tokens):
+    return len(set(tokens)) / len(tokens)</code></pre></details>
+            <h3>Aufgabe 2: Negationen behalten</h3>
+            <p>Der Filter soll <em>nicht</em> und <em>kein</em> stehen lassen, alle anderen Stoppwörter aber weiter entfernen.</p>
+<script type="text/x-python" id="aufgabe-2" data-titel="Aufgabe 2" data-braucht="stop-filter">
+def filter_mit_negation(tokens):
+    return ohne_stoppwoerter(tokens)        # <- hier ändern
+
+ergebnis = filter_mit_negation(tokenisiere("Das Buch ist nicht gut"))
+chips(ergebnis)
+print("Richtig!" if ergebnis == ["Buch", "nicht", "gut"] else "Noch nicht: „nicht“ fehlt.")
+</script>
+            <details><summary>Lösung zeigen</summary><pre><code>def filter_mit_negation(tokens):
+    stopp = STOPPWOERTER - {"nicht", "kein"}
+    return [t for t in tokens if t.lower() not in stopp]</code></pre></details>
+            <h3>Aufgabe 3: Ordnungszahlen</h3>
+            <p>Das Muster soll „3.“ in „3. Mai“ als ein Token erkennen. Die Jahreszahl am Satzende soll ihren Punkt trotzdem abgeben. Tipp: Der Lookahead <code>(?=…)</code> prüft, was folgt, ohne es zu verbrauchen.</p>
+<script type="text/x-python" id="aufgabe-3" data-titel="Aufgabe 3">
+import re
+
+MEIN_MUSTER = r"\d+|\w+|[^\w\s]"        # <- hier ändern
+
+ergebnis = re.findall(MEIN_MUSTER, "Am 3. Mai begann der Bau. Er endete 1250.")
+chips(ergebnis)
+soll = ["Am", "3.", "Mai", "begann", "der", "Bau", ".", "Er", "endete", "1250", "."]
+print("Richtig!" if ergebnis == soll else "Noch nicht: „3.“ soll ein Token sein, „1250“ und „.“ zwei.")
+</script>
+            <details><summary>Lösung zeigen</summary><pre><code>MEIN_MUSTER = r"\d+\.(?=\s+\w)|\d+|\w+|[^\w\s]"</code></pre>
+                <p>Auch diese Lösung irrt sich, wenn nach einer Jahreszahl ein neuer Satz beginnt: „Er endete 1250. Danach …“. Genau solche Fälle löst man mit gelernten Modellen.</p></details>
+
+            <h2 id="technik">Wie die Seite Python ausführt</h2>
+            <p>Der Code wird nicht nach JavaScript übersetzt. Stattdessen läuft der echte Python-Interpreter im Browser: <a href="https://pyodide.org/" target="_blank" rel="noopener">Pyodide</a> ist CPython, kompiliert nach WebAssembly. Deshalb verhalten sich Fehlermeldungen, Unicode und Standardbibliothek wie in lokalem Python.</p>
+            <ol>
+                <li>Beim ersten Ausführen lädt der Browser den Interpreter vom CDN jsDelivr. Vorher wird dorthin keine Verbindung aufgebaut.</li>
+                <li>Python läuft in einem Web Worker. Die Seite bleibt auch bei langen Rechnungen bedienbar.</li>
+                <li>Dein Code verlässt den Browser nicht. Es gibt keinen Server, der ihn ausführt.</li>
+                <li>Ein GitHub-Workflow führt bei jeder Änderung an diesem Guide alle Zellen mit derselben Python-Version aus und vergleicht sie mit den gespeicherten Ausgaben.</li>
+            </ol>
+            <p>Bibliotheken mit eigenen Modellen wie spaCy und Werkzeuge mit Java-Kern wie PyTerrier laufen hier nicht. Ihre Beispiele sind mit „lokal“ gekennzeichnet.</p>
+
+            <h2 id="literatur">Zum Weiterlesen</h2>
+            <ul>
+                <li>Jurafsky, Daniel; Martin, James H.: <a href="https://web.stanford.edu/~jurafsky/slp3/" target="_blank" rel="noopener">Speech and Language Processing</a>, 3. Auflage (Entwurf).</li>
+                <li>Manning, Christopher D.; Raghavan, Prabhakar; Schütze, Hinrich: <a href="https://nlp.stanford.edu/IR-book/" target="_blank" rel="noopener">Introduction to Information Retrieval</a>, Cambridge 2008.</li>
+                <li>Sennrich, Rico; Haddow, Barry; Birch, Alexandra: <a href="https://aclanthology.org/P16-1162/" target="_blank" rel="noopener">Neural Machine Translation of Rare Words with Subword Units</a>, ACL 2016. Führt BPE für Teilwörter ein.</li>
+                <li>Snowball: <a href="https://snowballstem.org/algorithms/german/stemmer.html" target="_blank" rel="noopener">German stemming algorithm</a>. Neuere Fassungen weichen in Details vom Nachbau hier ab.</li>
+            </ul>
+        </article>
+    </main>
+
+    <footer>
+        <div class="container">© 2026 Felix Staacke</div>
+    </footer>
+
+<script type="text/x-python" id="laufzeit" data-intern>
+import json as _json, sys as _sys, traceback as _tb
+from pyodide.code import eval_code_async as _eval
+
+async def _lauf(code, raum):
+    """Führt eine Zelle aus und liefert (repr des letzten Ausdrucks, Fehlertext)."""
+    try:
+        wert = await _eval(code, raum, filename="<zelle>")
+        return _json.dumps([None if wert is None else repr(wert), None])
+    except BaseException as fehler:
+        spur = fehler.__traceback__
+        while spur and spur.tb_frame.f_code.co_filename != "<zelle>":
+            spur = spur.tb_next
+        text = "".join(_tb.format_exception(type(fehler), fehler.with_traceback(None), spur))
+        return _json.dumps([None, text])
+</script>
+    <script src="ausgaben.js"></script>
+    <script src="nlp-guide.js"></script>
+    <script src="../../feedback-widget.js" defer></script>
+</body>
+
+</html>
